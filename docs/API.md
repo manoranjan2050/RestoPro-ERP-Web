@@ -32,7 +32,7 @@ still takes **day totals**; a total lower than its `from_bills` amount is reject
 ## Dashboard
 
 `GET /dashboard` → today's collection & expenses, attendance marked, month sales/expenses/profit,
-`owed_to_vendors`, `salary_owed`, `last_14_days {labels, values}`, `by_category`.
+`owed_to_vendors`, `customers_owe` (khata), `salary_owed`, `last_14_days {labels, values}`, `by_category`.
 
 ## Cash collection
 
@@ -71,6 +71,22 @@ Expense fields: `amount`, `paid_at_purchase`, `paid_total` (incl. vendor khata p
 | PUT / DELETE | `/vendor-payments/{id}` | DELETE owner only |
 | DELETE | `/vendors/{id}` | owner; vendors with history are deactivated (`deactivated: true`) |
 
+## Customer khata
+
+`/meta` → `api {khata, revenue, attendance_month}` tells the app which of these newer endpoints the server has.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/khata?show=due\|late\|advance\|all&q=` | `totals{due, advance}`, `counts{}`, `data[{id, name, mobile, balance, next_due, late, last_date}]` (balance + = customer owes) |
+| POST | `/khata/customers` | `name`, `mobile?` → `{id, name, existing}`; an existing mobile opens that customer |
+| GET | `/khata/{customer}` | `balance`, `given`, `got`, `next_due`, `reminder{text, sms}`, `share{url, enabled, has_pin}`, `pdf_url`, `rows[]` newest first with `running` |
+| POST | `/khata/{customer}/entries` | multipart: `type` credit\|payment, `amount`, `date`, `due_date?`, `mode` (payment: cash\|upi\|card…), `note?`, `photo?` → `{data, balance, message{text, sms}}` |
+| GET | `/khata/entries/{id}/message` | the ready WhatsApp / SMS text again |
+| DELETE | `/khata/entries/{id}` | owner only; 422 for credit that belongs to a bill |
+| POST | `/khata/{customer}/reminded` | remembers when the last reminder was sent |
+| POST | `/khata/{customer}/share` | `enabled?`, `regenerate?`, `pin?` (4 digits), `remove_pin?` |
+| GET | `/khata/{customer}/pdf`, `/khata/entries/{id}/photo` | file downloads |
+
 ## Staff, attendance, salary
 
 | Method | Path | Notes |
@@ -85,6 +101,7 @@ Expense fields: `amount`, `paid_at_purchase`, `paid_total` (incl. vendor khata p
 | POST | `/staff/{id}/share` | `regenerate?`, `pin?` ("1234" sets), `remove_pin?` (true clears) → `{share_url, has_pin}` |
 | DELETE | `/staff/{id}/share` | turns the link off |
 | GET | `/attendance?date=` | daily register: `[{staff_id, name, designation, photo_url, status}]`, `unmarked` |
+| GET | `/attendance/month?month=` | `missed` + `days[{date, staff, marked}]` up to today — find and fill missed days |
 | PUT | `/attendance` | `staff_id`, `date`, `status` (P/H/A/L/O or null to clear) |
 | POST | `/attendance/mark-all` | `date` → marks everyone unmarked as P |
 
@@ -92,6 +109,7 @@ Expense fields: `amount`, `paid_at_purchase`, `paid_total` (incl. vendor khata p
 
 | Method | Path | Notes |
 |---|---|---|
+| GET | `/revenue?preset=&group=day\|week\|month` | preset today\|week\|month\|last_month\|30d\|fy\|year\|custom (+ `from`, `to`) → `totals`, `summary{average, best, digital_share, previous, growth}`, `series`, `weekdays`, `rows`, `downloads{pdf, xlsx, csv}` |
 | GET | `/ledger?from=&to=&source=&account=&direction=` | master ledger: `opening, closing, summary, accounts{cash,bank,online}, data[]` |
 | GET | `/reports/{type}` | `monthly?month=` · `yearly?fy=` · `sales?from&to` · `expenses?from&to` · `vendor_dues` · `salary?month=` · Advanced mode also: `day_end?date=` · `item_sales` · `hourly` · `gst_summary` · `bills` (all `?from&to`) → `{title, subtitle, kpis, sections, notes, downloads{pdf,xlsx}}` |
 | GET | `/reports/{type}.pdf` / `.xlsx` | same params; file download |

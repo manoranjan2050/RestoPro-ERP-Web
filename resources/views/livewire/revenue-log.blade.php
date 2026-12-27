@@ -36,8 +36,12 @@
                     @endforeach
                 </div>
             </div>
-            <a href="{{ route('revenue.export', ['from' => $report->from->toDateString(), 'to' => $report->to->toDateString(), 'group' => $group]) }}"
-               class="btn-ghost sm:ml-auto"><x-icon name="doc" class="size-4" /> Export CSV</a>
+            <div class="flex flex-wrap gap-2 sm:ml-auto">
+                @foreach (['pdf' => 'PDF', 'xlsx' => 'Excel', 'csv' => 'CSV'] as $f => $fl)
+                    <a href="{{ route('revenue.export', ['from' => $report->from->toDateString(), 'to' => $report->to->toDateString(), 'group' => $group, 'format' => $f]) }}"
+                       class="btn-ghost"><x-icon name="doc" class="size-4" /> {{ $fl }}</a>
+                @endforeach
+            </div>
         </div>
         <p class="mt-3 text-xs text-slate-500">{{ $report->from->format('d M Y') }} → {{ $report->to->format('d M Y') }}</p>
     </div>

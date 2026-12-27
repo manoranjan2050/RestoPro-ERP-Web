@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Staff;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -62,6 +63,31 @@ class AttendanceController extends Controller
         }
 
         return response()->json(['marked' => $n]);
+    }
+
+    /** GET /attendance/month?month=Y-m — marked/total for every day up to today, so missed days are easy to find. */
+    public function month(Request $request)
+    {
+        $request->validate(['month' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/']]);
+        $start = Carbon::parse(($request->month ?? now()->format('Y-m')).'-01');
+        $end = $start->copy()->endOfMonth()->startOfDay()->min(today());
+        $marks = Attendance::whereBetween('date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])
+            ->get()->groupBy(fn ($a) => $a->date->toDateString())->map(fn ($g) => $g->pluck('staff_id'));
+        $staff = Staff::where(fn ($q) => $q->where('is_active', true)->orWhereNotNull('leaving_date'))->get();
+
+        $days = [];
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            $key = $d->toDateString();
+            $ids = $staff->filter(fn ($s) => $s->joining_date->toDateString() <= $key && (! $s->leaving_date || $s->leaving_date->toDateString() >= $key))->pluck('id');
+            $days[] = ['date' => $key, 'staff' => $ids->count(), 'marked' => $ids->intersect($marks->get($key, collect()))->count()];
+        }
+
+        return response()->json([
+            'month' => $start->format('Y-m'),
+            // today is still open, so it is not "missed" yet
+            'missed' => count(array_filter($days, fn ($d) => $d['marked'] < $d['staff'] && $d['date'] < today()->toDateString())),
+            'days' => $days,
+        ]);
     }
 
     private function staffFor(string $date)

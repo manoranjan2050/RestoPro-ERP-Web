@@ -3,7 +3,6 @@
 namespace App\Livewire\Khata;
 
 use App\Models\Customer;
-use App\Models\CustomerEntry;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Khata;
@@ -96,30 +95,10 @@ class Index extends Component
 
     public function render()
     {
-        $balances = Khata::balances();
-        $entries = CustomerEntry::orderBy('date')->orderBy('id')->get(['id', 'customer_id', 'type', 'amount', 'date', 'due_date'])->groupBy('customer_id');
-        $today = today();
-
-        $rows = Customer::search($this->search)->whereIn('id', $balances->keys())->get()->map(function ($c) use ($balances, $entries, $today) {
-            $b = $balances[$c->id];
-            $due = $b > 0 ? Khata::nextDue($entries[$c->id]) : null;
-
-            return ['c' => $c, 'balance' => $b, 'due' => $due, 'late' => $due && $due->lte($today), 'last' => $entries[$c->id]->last()];
-        });
-        $late = $rows->where('late', true);
-        $list = match ($this->show) {
-            'late' => $late,
-            'advance' => $rows->filter(fn ($r) => $r['balance'] < 0),
-            'all' => $rows,
-            default => $rows->filter(fn ($r) => $r['balance'] > 0),
-        };
+        $o = Khata::overview($this->search, $this->show);
 
         return view('livewire.khata.index', [
-            'rows' => $list->sortBy([fn ($a, $b) => $b['late'] <=> $a['late'], fn ($a, $b) => $b['balance'] <=> $a['balance']])->values(),
-            'totals' => Khata::totals($balances),
-            'counts' => ['due' => $rows->filter(fn ($r) => $r['balance'] > 0)->count(), 'late' => $late->count(),
-                'advance' => $rows->filter(fn ($r) => $r['balance'] < 0)->count(), 'all' => $rows->count()],
-            'hasAny' => $balances->isNotEmpty(),
+            'rows' => $o['rows'], 'totals' => $o['totals'], 'counts' => $o['counts'], 'hasAny' => $o['has_any'],
             'upi' => Setting::get('khata_upi_id'),
         ]);
     }

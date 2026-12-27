@@ -157,6 +157,37 @@ class Khata
     }
 
     /**
+     * The khata home list: late first, then the biggest balance.
+     * @return array{rows: Collection, totals: array, counts: array, has_any: bool}
+     */
+    public static function overview(string $search = '', string $show = 'due'): array
+    {
+        $balances = self::balances();
+        $entries = CustomerEntry::orderBy('date')->orderBy('id')->get(['id', 'customer_id', 'type', 'amount', 'date', 'due_date'])->groupBy('customer_id');
+        $today = today();
+
+        $rows = Customer::search($search)->whereIn('id', $balances->keys())->get()->map(function ($c) use ($balances, $entries, $today) {
+            $b = $balances[$c->id];
+            $due = $b > 0 ? self::nextDue($entries[$c->id]) : null;
+
+            return ['c' => $c, 'balance' => $b, 'due' => $due, 'late' => $due && $due->lte($today), 'last' => $entries[$c->id]->last()];
+        });
+        $late = $rows->where('late', true);
+        $owing = $rows->filter(fn ($r) => $r['balance'] > 0);
+        $advance = $rows->filter(fn ($r) => $r['balance'] < 0);
+        $list = match ($show) {
+            'late' => $late, 'advance' => $advance, 'all' => $rows, default => $owing,
+        };
+
+        return [
+            'rows' => $list->sortBy([fn ($a, $b) => $b['late'] <=> $a['late'], fn ($a, $b) => $b['balance'] <=> $a['balance']])->values(),
+            'totals' => self::totals($balances),
+            'counts' => ['due' => $owing->count(), 'late' => $late->count(), 'advance' => $advance->count(), 'all' => $rows->count()],
+            'has_any' => $balances->isNotEmpty(),
+        ];
+    }
+
+    /**
      * Earliest promised date among credits still unpaid. Payments settle the oldest credit first.
      * @param Collection<int, CustomerEntry> $entries one customer's entries
      */

@@ -78,6 +78,8 @@ class AuthController extends Controller
             'attendance_codes' => Fmt::attendanceCodes(),
             'staff_payment_types' => collect(StaffPayment::TYPES)->map(fn ($v, $k) => ['code' => $k, 'label' => $v[0]])->values(),
             'server_time' => now()->toIso8601String(),
+            // what this server's API can do; the app hides screens an older server doesn't have
+            'api' => ['khata' => true, 'revenue' => true, 'attendance_month' => true],
             // v2 — the app shows the Sell tab only when sales.mode is "advanced"
             'sales' => [
                 'mode' => \App\Support\Sales::advanced() ? 'advanced' : 'simple',

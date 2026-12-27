@@ -67,6 +67,10 @@
     @endforeach
 </table>
 
+@isset($report['charts'])
+    @include('reports.charts', $report['charts'])
+@endisset
+
 @foreach ($report['sections'] as $section)
     <h3>{{ $section['title'] }}</h3>
     @if (empty($section['rows']))

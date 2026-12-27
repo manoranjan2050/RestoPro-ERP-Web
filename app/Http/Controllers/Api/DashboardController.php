@@ -35,6 +35,7 @@ class DashboardController extends Controller
                 'profit' => Fmt::money($month['total'] - $exp['amount']),
             ],
             'owed_to_vendors' => Fmt::money(Vendor::query()->select('vendors.*')->withDue()->get()->sum(fn ($v) => max($v->due(), 0))),
+            'customers_owe' => \App\Services\Khata::totals()['due'],
             'salary_owed' => Fmt::money($balances->filter(fn ($b) => $b > 0)->sum()),
             'last_14_days' => (new RevenueReport(today()->subDays(13), today()))->dailySeries(),
             'by_category' => Expense::byCategory(Expense::between(today()->startOfMonth(), today())),

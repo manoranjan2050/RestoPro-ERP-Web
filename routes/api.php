@@ -74,6 +74,20 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::put('/vendor-payments/{payment}', [VendorController::class, 'updatePayment']);
         Route::delete('/vendor-payments/{payment}', [VendorController::class, 'destroyPayment']);
 
+        // Customer khata (Simple and Advanced mode)
+        Route::controller(\App\Http\Controllers\Api\KhataController::class)->prefix('khata')->name('khata.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/customers', 'storeCustomer')->name('customers');
+            Route::get('/entries/{entry}/message', 'entryMessage')->name('message');
+            Route::get('/entries/{entry}/photo', 'photo')->name('photo');
+            Route::delete('/entries/{entry}', 'destroy')->name('destroy');
+            Route::get('/{customer}', 'show')->whereNumber('customer')->name('show');
+            Route::get('/{customer}/pdf', 'pdf')->whereNumber('customer')->name('pdf');
+            Route::post('/{customer}/entries', 'store')->whereNumber('customer')->name('store');
+            Route::post('/{customer}/reminded', 'reminded')->whereNumber('customer')->name('reminded');
+            Route::post('/{customer}/share', 'share')->whereNumber('customer')->name('share');
+        });
+
         // Staff
         Route::get('/staff', [StaffController::class, 'index']);
         Route::post('/staff', [StaffController::class, 'store']);
@@ -90,10 +104,13 @@ Route::prefix('v1')->name('api.')->group(function () {
 
         // Attendance register
         Route::get('/attendance', [AttendanceController::class, 'day']);
+        Route::get('/attendance/month', [AttendanceController::class, 'month']);
         Route::put('/attendance', [AttendanceController::class, 'set']);
         Route::post('/attendance/mark-all', [AttendanceController::class, 'markAll']);
 
         // Insights
+        Route::get('/revenue', \App\Http\Controllers\Api\RevenueController::class);
+        Route::get('/revenue/export', \App\Http\Controllers\RevenueExportController::class)->name('revenue.export');
         Route::get('/ledger', [InsightsController::class, 'ledger']);
         Route::get('/reports/{type}', [InsightsController::class, 'report'])->where('type', '[a-z_]+');
         Route::get('/reports/{type}.{format}', ReportDownloadController::class)
