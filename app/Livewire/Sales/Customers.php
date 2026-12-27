@@ -83,13 +83,18 @@ class Customers extends Component
     public function confirmDelete(int $id): void
     {
         Gate::authorize('delete-records');
+        if (Customer::findOrFail($id)->entries()->exists()) {
+            $this->dispatch('toast', message: 'This customer has khata entries, so they can\'t be deleted.');
+
+            return;
+        }
         $this->confirmingDelete = $id;
     }
 
     public function delete(): void
     {
         Gate::authorize('delete-records');
-        Customer::whereKey($this->confirmingDelete)->delete();
+        Customer::whereKey($this->confirmingDelete)->whereDoesntHave('entries')->delete();
         $this->confirmingDelete = null;
         $this->dispatch('toast', message: 'Customer deleted');
     }

@@ -57,6 +57,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/vendors', \App\Livewire\Vendors::class)->name('vendors');
     Route::get('/vendors/{vendor}', \App\Livewire\VendorKhata::class)->name('vendors.khata');
 
+    // Customer khata (udhaar) — works in Simple and Advanced mode.
+    Route::get('/khata', \App\Livewire\Khata\Index::class)->name('khata');
+    Route::get('/khata/{customer}', \App\Livewire\Khata\Show::class)->whereNumber('customer')->name('khata.show');
+    Route::get('/khata/{customer}/pdf', [\App\Http\Controllers\KhataController::class, 'pdf'])->whereNumber('customer')->name('khata.pdf');
+    Route::get('/khata/photo/{entry}', [\App\Http\Controllers\KhataController::class, 'photo'])->whereNumber('entry')->name('khata.photo');
+
     Route::get('/staff', \App\Livewire\StaffList::class)->name('staff');
     Route::get('/staff/{staff}', \App\Livewire\StaffProfile::class)->name('staff.show');
     Route::get('/attendance', \App\Livewire\AttendanceRegister::class)->name('attendance');
@@ -120,6 +126,16 @@ Route::get('/b/{token}/pdf', [\App\Http\Controllers\BillController::class, 'publ
     ->where('token', '[A-Za-z0-9]{20,64}')
     ->middleware(['throttle:30,1', \App\Http\Middleware\NoIndex::class])
     ->name('bill.public.pdf');
+
+// Customer's khata: no login, unguessable token, optional PIN.
+Route::get('/k/{token}', \App\Livewire\Khata\Share::class)
+    ->where('token', '[A-Za-z0-9]{20,64}')
+    ->middleware(['throttle:60,1', \App\Http\Middleware\NoIndex::class])
+    ->name('khata.share');
+Route::get('/k/{token}/pdf', [\App\Http\Controllers\KhataController::class, 'publicPdf'])
+    ->where('token', '[A-Za-z0-9]{20,64}')
+    ->middleware(['throttle:30,1', \App\Http\Middleware\NoIndex::class])
+    ->name('khata.share.pdf');
 
 // Public read-only staff statement — no login. Token is unguessable; optional PIN inside.
 Route::get('/s/{token}', \App\Livewire\StaffShare::class)

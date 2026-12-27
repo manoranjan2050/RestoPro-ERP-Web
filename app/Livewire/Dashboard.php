@@ -39,6 +39,7 @@ class Dashboard extends Component
         $todayExpenses = (float) Expense::whereDate('date', today()->toDateString())->sum('amount');
         // Owed to vendors (khata balances; advances don't offset other vendors' dues).
         $allDue = \App\Models\Vendor::query()->select('vendors.*')->withDue()->get()->sum(fn ($v) => max($v->due(), 0));
+        $khataDue = \App\Services\Khata::totals()['due'];
         $profit = $month['total'] - $monthExpenses;
 
         $stats = [
@@ -52,7 +53,7 @@ class Dashboard extends Component
                 'hint' => $month['total'] > 0 ? 'Margin '.round($profit / $month['total'] * 100).'% · sales − expenses' : 'Sales − expenses'],
         ];
 
-        return view('livewire.dashboard', compact('stats', 'trend', 'recent', 'today', 'month', 'byCategory', 'allDue') + ['pos' => $this->posWidgets()]);
+        return view('livewire.dashboard', compact('stats', 'trend', 'recent', 'today', 'month', 'byCategory', 'allDue', 'khataDue') + ['pos' => $this->posWidgets()]);
     }
 
     /** Advanced mode: what's happening at the counter today. Null in Simple mode. */

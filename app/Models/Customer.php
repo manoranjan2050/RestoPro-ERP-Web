@@ -12,14 +12,35 @@ class Customer extends Model
 
     protected $fillable = ['name', 'mobile', 'email', 'address', 'birthday', 'anniversary', 'gstin', 'note'];
 
+    protected $hidden = ['share_pin'];
+
+    protected $attributes = ['share_enabled' => true];
+
     protected function casts(): array
     {
-        return ['birthday' => 'date', 'anniversary' => 'date'];
+        return ['birthday' => 'date', 'anniversary' => 'date', 'share_enabled' => 'boolean', 'reminded_at' => 'datetime'];
     }
 
     protected function plainDateColumns(): array
     {
         return ['birthday', 'anniversary'];
+    }
+
+    /** Khata lines (credit given / money received). */
+    public function entries(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CustomerEntry::class);
+    }
+
+    /** Session flag that the khata PIN was entered. Tied to token + PIN, so a new link or PIN locks it again. */
+    public function khataSessionKey(): string
+    {
+        return 'khata-ok.'.$this->id.'.'.md5($this->share_token.'|'.$this->share_pin);
+    }
+
+    public function khataLocked(): bool
+    {
+        return $this->share_pin && ! session()->get($this->khataSessionKey());
     }
 
     public function scopeSearch(Builder $q, ?string $term): Builder

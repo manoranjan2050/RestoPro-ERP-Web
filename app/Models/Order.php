@@ -56,7 +56,7 @@ class Order extends Model
             'cancelled_at' => 'datetime', 'billed_at' => 'datetime',
             'subtotal' => 'decimal:2', 'discount_value' => 'decimal:2', 'discount' => 'decimal:2', 'taxable' => 'decimal:2',
             'cgst' => 'decimal:2', 'sgst' => 'decimal:2', 'round_off' => 'decimal:2', 'total' => 'decimal:2', 'paid' => 'decimal:2',
-            'delivery_charge' => 'decimal:2',
+            'delivery_charge' => 'decimal:2', 'credit' => 'decimal:2',
         ];
     }
 
@@ -75,6 +75,12 @@ class Order extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /** The credit line this bill made on the customer's khata, if any. */
+    public function khataEntry(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(CustomerEntry::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -85,9 +91,20 @@ class Order extends Model
         return $q->whereNotNull('number');
     }
 
+    /** Still to be collected on this order. The part put on the customer's khata is tracked there, not here. */
     public function balance(): float
     {
-        return round((float) $this->total - (float) $this->paid, 2);
+        return round((float) $this->total - (float) $this->paid - (float) $this->credit, 2);
+    }
+
+    /** "Paid", or "Credit" / "Part credit" when some of a finished bill went on the khata. */
+    public function statusLabel(): string
+    {
+        if ($this->status === 'completed' && (float) $this->credit > 0) {
+            return (float) $this->paid > 0 ? 'Part credit' : 'Credit';
+        }
+
+        return self::STATUSES[$this->status] ?? $this->status;
     }
 
     public function isCancelled(): bool

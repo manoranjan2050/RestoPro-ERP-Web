@@ -95,6 +95,9 @@ class ReceiptLines
         foreach ($d['pays'] as $p) {
             $L[] = self::t(self::pair('Paid by '.$p['label'], self::m($p['amount']), $w));
         }
+        if ($d['credit'] > 0) {
+            $L[] = self::t(self::pair('ON KHATA (CREDIT)', self::m($d['credit']), $w), 'L', true);
+        }
         if ($o->balance() > 0.009) {
             $L[] = self::t(self::pair('BALANCE DUE', self::m($o->balance()), $w), 'L', true);
         }

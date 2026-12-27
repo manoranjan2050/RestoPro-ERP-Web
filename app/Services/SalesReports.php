@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CashCollection;
+use App\Models\CustomerEntry;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderPayment;
@@ -95,12 +96,18 @@ class SalesReports
         $cc = CashCollection::whereDate('date', $d)->first();
         $manual = $cc ? DaySales::manual($cc) : ['cash' => 0, 'upi' => 0, 'online' => 0];
 
+        // Khata: credit put on bills or by hand today, and old credit received today.
+        $khata = CustomerEntry::with('customer')->whereDate('date', $d)->orderBy('id')->get();
+        $khataIn = $khata->where('type', 'payment');
+        $khataOut = $khata->where('type', 'credit');
+        $collected = round($collected + (float) $khataIn->sum('amount'), 2);
+
         $sections = [
             [
                 'title' => 'Money received today (by payment date)',
                 'columns' => [['Mode', 'text'], ['Payments', 'int'], ['Amount', 'money']],
                 'rows' => collect(OrderPayment::MODES)->map(fn ($m, $k) => [$m[0], (int) ($pay[$k]->n ?? 0), (float) ($pay[$k]->s ?? 0)])->values()->all(),
-                'totals' => ['Total from bills', (int) $pay->sum('n'), $collected],
+                'totals' => ['Total from bills', (int) $pay->sum('n'), (float) $pay->sum('s')],
             ],
             [
                 'title' => 'Bills by type',
@@ -116,6 +123,22 @@ class SalesReports
                 'totals' => null,
             ],
         ];
+        if ($khataIn->isNotEmpty()) {
+            $sections[] = [
+                'title' => 'Khata money received today',
+                'columns' => [['Customer', 'text'], ['Mode', 'text'], ['Amount', 'money']],
+                'rows' => $khataIn->map(fn ($e) => [$e->customer->name, OrderPayment::MODES[$e->mode][0] ?? '', (float) $e->amount])->values()->all(),
+                'totals' => ['Total', '', (float) $khataIn->sum('amount')],
+            ];
+        }
+        if ($khataOut->isNotEmpty()) {
+            $sections[] = [
+                'title' => 'Credit given today (not collected yet)',
+                'columns' => [['Customer', 'text'], ['For', 'text'], ['Amount', 'money']],
+                'rows' => $khataOut->map(fn ($e) => [$e->customer->name, $e->order_id ? $e->title() : (string) $e->note, (float) $e->amount])->values()->all(),
+                'totals' => ['Total', '', (float) $khataOut->sum('amount')],
+            ];
+        }
         if ($cancelled->isNotEmpty()) {
             $sections[] = [
                 'title' => 'Cancelled today',
@@ -170,6 +193,7 @@ class SalesReports
             'sections' => $sections,
             'notes' => array_values(array_filter([
                 'Sales = bills paid today. Collected = money received today, including advances for orders not yet handed over.',
+                $khataOut->whereNotNull('order_id')->isNotEmpty() ? 'Sales include '.money((float) $khataOut->whereNotNull('order_id')->sum('amount')).' put on khata, not collected yet.' : null,
                 $advanceToday > 0 ? 'Advances taken today for later orders: '.money($advanceToday).'.' : null,
                 $cancelled->isNotEmpty() ? $cancelled->count().' bill(s) cancelled today — their money is not counted.' : null,
             ])),
@@ -330,7 +354,7 @@ class SalesReports
         $ok = $all->where('status', '!=', 'cancelled');
         $cancelled = $all->where('status', 'cancelled');
         $disc = $ok->filter(fn ($o) => (float) $o->discount > 0);
-        $modes = fn ($o) => $o->payments->groupBy('mode')->keys()->map(fn ($m) => OrderPayment::MODES[$m][0] ?? $m)->implode(' + ');
+        $modes = fn ($o) => $o->payments->groupBy('mode')->keys()->map(fn ($m) => OrderPayment::MODES[$m][0] ?? $m)->when((float) $o->credit > 0, fn ($c) => $c->push('Credit'))->implode(' + ');
 
         return [
             'title' => 'Bill register',
@@ -347,7 +371,7 @@ class SalesReports
                     'columns' => [['Date', 'date'], ['Bill', 'text'], ['Type', 'text'], ['Customer', 'text'], ['Items', 'int'], ['Discount', 'money'], ['Tax', 'money'], ['Total', 'money'], ['Paid by', 'text'], ['Status', 'text']],
                     'rows' => $all->map(fn ($o) => [
                         $o->billed_at->toDateString(), $o->number, Order::TYPES[$o->type] ?? $o->type, (string) $o->customer_name, $o->items_count,
-                        (float) $o->discount, (float) $o->cgst + (float) $o->sgst, (float) $o->total, $modes($o), Order::STATUSES[$o->status] ?? $o->status,
+                        (float) $o->discount, (float) $o->cgst + (float) $o->sgst, (float) $o->total, $modes($o), $o->statusLabel(),
                     ])->values()->all(),
                     'totals' => ['Total (not cancelled)', '', '', '', (int) $ok->sum('items_count'), (float) $ok->sum('discount'), (float) $ok->sum('cgst') + (float) $ok->sum('sgst'), (float) $ok->sum('total'), '', ''],
                 ],

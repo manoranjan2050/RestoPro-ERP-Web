@@ -80,6 +80,12 @@ php .tools/composer.phar <cmd>       # composer is not installed globally
 - Shop types: `Sales::SHOP_TYPES` presets (features, weight_unit, suggested categories); Settings → Mode & sales.
   Weight units/size sets: `Sales::weightUnit()` / `sizeSets()` (kg, lb, both); Item unit `lb` = Pound.
 - Developer credit `<x-dev-credit />` is in every layout; public profile page /developer (resources/views/developer.blade.php).
+- Customer khata: `App\Services\Khata` (credit/payment/delete/balances/messages/shareUrl/upiUrl) + `customer_entries`; pages in
+  `App\Livewire\Khata` (/khata, /khata/{id}, public /k/{token} with optional PIN). Works in Simple and Advanced mode. Balance =
+  credit − payments. Credit is NOT a sale in the cash books; money counts when received: entries with `in_sales` are added to
+  Cash Collection by `Billing::syncDay` (setting khata_in_sales, default on in Advanced, off in Simple where totals are typed).
+  Bills: `Billing::save` opt `credit` (complete only) → `orders.credit`; total = paid + credit, `balance()` excludes credit;
+  cancelling a bill removes its entry. Never create/delete CustomerEntry directly. Settings keys `khata_*`.
 - Printing: `App\Services\BillView::data($order)` feeds bills/receipt (58/80 mm via @page, browser print), bills/kot,
   bills/pdf (dompdf A5, logo as data URI) and bills/public (/b/{token}, no login, NoIndex, works in Simple mode).
   The POS auto-prints through hidden iframes inside `wire:ignore` (Livewire morph would strip a JS-set src).

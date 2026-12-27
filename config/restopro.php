@@ -31,6 +31,7 @@ return [
         ]],
         ['group' => 'Money In', 'items' => [
             ['label' => 'Cash Collection', 'route' => 'collections', 'icon' => 'cash'],
+            ['label' => 'Customer Khata', 'route' => 'khata', 'icon' => 'wallet'],
             ['label' => 'Revenue Log', 'route' => 'revenue', 'icon' => 'trending'],
         ]],
         ['group' => 'Money Out', 'items' => [

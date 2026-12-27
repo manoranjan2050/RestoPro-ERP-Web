@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Customer;
+use App\Models\CustomerEntry;
 use App\Models\DiningTable;
 use App\Models\Item;
 use App\Models\ItemVariant;
@@ -121,8 +122,8 @@ class Billing
 
     /**
      * Save an order. $opts: mode (complete|open|hold) or legacy hold=true, type, discount_value, discount_type,
-     * customer_name, customer_mobile, note, table_id, guests, delivery_address, delivery_charge, due_at, details.
-     * $payments: list of [mode, amount, reference?] taken now. On complete, earlier + new payments must equal the total.
+     * credit (₹ put on the customer's khata, complete only), customer_name, customer_mobile, note, table_id, guests, delivery_address, delivery_charge, due_at, details.
+     * $payments: list of [mode, amount, reference?] taken now. On complete, earlier + new payments + credit must equal the total.
      */
     public static function save(array $cart, array $opts, array $payments, User $by, ?Order $existing = null): Order
     {
@@ -149,6 +150,16 @@ class Billing
         $name = trim((string) ($opts['customer_name'] ?? '')) ?: null;
         if (trim((string) ($opts['customer_mobile'] ?? '')) !== '' && ! preg_match('/^\d{10}$/', (string) $mobile)) {
             throw ValidationException::withMessages(['customer_mobile' => 'Enter a 10-digit mobile number.']);
+        }
+
+        $credit = $mode === 'complete' ? max(0, round((float) ($opts['credit'] ?? 0), 2)) : 0.0;
+        if ($credit > 0) {
+            if (! Khata::mayGiveCredit($by)) {
+                throw ValidationException::withMessages(['credit' => 'You are not allowed to give credit. Ask the owner or manager.']);
+            }
+            if (! $mobile || (! $name && ! Customer::where('mobile', $mobile)->exists())) {
+                throw ValidationException::withMessages(['credit' => 'Credit needs the customer\'s name and mobile number.']);
+            }
         }
 
         // Type-specific fields
@@ -203,8 +214,8 @@ class Billing
                 }
             }
             $paid = round($prior + array_sum(array_column($pays, 'amount')), 2);
-            if ($mode === 'complete' && abs($paid - $t['total']) > 0.009) {
-                throw ValidationException::withMessages(['payments' => 'Payments ('.money($paid).') must add up to the bill total ('.money($t['total']).').']);
+            if ($mode === 'complete' && abs($paid + $credit - $t['total']) > 0.009) {
+                throw ValidationException::withMessages(['payments' => ($credit > 0 ? 'Payments + credit (' : 'Payments (').money($paid + $credit).') must add up to the bill total ('.money($t['total']).').']);
             }
             if ($mode === 'open' && $paid - $t['total'] > 0.009) {
                 throw ValidationException::withMessages(['payments' => 'Advance ('.money($paid).') is more than the order total ('.money($t['total']).').']);
@@ -214,7 +225,7 @@ class Billing
             }
         }
 
-        return DB::transaction(function () use ($existing, $mode, $type, $dType, $dValue, $lines, $t, $pays, $prior, $mobile, $name, $opts, $by, $extra) {
+        return DB::transaction(function () use ($existing, $mode, $type, $dType, $dValue, $lines, $t, $pays, $prior, $mobile, $name, $opts, $by, $extra, $credit) {
             $customer = null;
             if ($mobile) {
                 $customer = Customer::firstOrCreate(['mobile' => $mobile], ['name' => $name ?? 'Customer']);
@@ -237,7 +248,7 @@ class Billing
                 'gst_enabled' => Sales::gst(), 'gst_inclusive' => Sales::gstInclusive(),
                 'subtotal' => $t['subtotal'], 'discount_type' => $dType, 'discount_value' => $dValue, 'discount' => $t['discount'],
                 'taxable' => $t['taxable'], 'cgst' => $t['cgst'], 'sgst' => $t['sgst'], 'round_off' => $t['round_off'],
-                'total' => $t['total'], 'paid' => round($prior + array_sum(array_column($pays, 'amount')), 2),
+                'total' => $t['total'], 'paid' => round($prior + array_sum(array_column($pays, 'amount')), 2), 'credit' => $credit,
                 'note' => isset($opts['note']) && trim((string) $opts['note']) !== '' ? mb_substr(trim($opts['note']), 0, 255) : null,
             ]);
             if ($mode !== 'hold' && ! $order->share_token) {
@@ -265,6 +276,9 @@ class Billing
             }
             if ($pays) {
                 self::syncDay(today());
+            }
+            if ($credit > 0) {
+                Khata::credit($customer, $credit, $by, ['order_id' => $order->id, 'due_date' => $opts['credit_due'] ?? null]);
             }
             Stock::syncOrder($order->fresh('items'), $by);
 
@@ -323,6 +337,7 @@ class Billing
 
         return DB::transaction(function () use ($order, $reason, $by) {
             $order->update(['status' => 'cancelled', 'cancelled_by' => $by->id, 'cancelled_at' => now(), 'cancel_reason' => mb_substr(trim($reason), 0, 255)]);
+            Khata::removeForOrder($order);
             foreach ($order->payments()->pluck('date')->unique() as $d) {
                 self::syncDay($d);
             }
@@ -332,7 +347,7 @@ class Billing
         });
     }
 
-    /** Recompute one day's POS share of Cash Collection from order payments (cancelled orders excluded). */
+    /** Recompute one day's POS share of Cash Collection: bill payments (cancelled orders excluded) + khata money received. */
     public static function syncDay(Carbon|string $date): void
     {
         $date = Carbon::parse($date)->toDateString();
@@ -340,8 +355,12 @@ class Billing
         $rows = OrderPayment::query()->join('orders', 'orders.id', '=', 'order_payments.order_id')
             ->where('orders.status', '!=', 'cancelled')->whereDate('order_payments.date', $date)
             ->groupBy('order_payments.mode')->selectRaw('order_payments.mode, SUM(order_payments.amount) as s')->pluck('s', 'mode');
-        foreach ($rows as $mode => $s) {
-            $sums[OrderPayment::MODES[$mode][1] ?? 'online'] += (float) $s;
+        $khata = CustomerEntry::where('type', 'payment')->where('in_sales', true)->whereDate('date', $date)
+            ->groupBy('mode')->selectRaw('mode, SUM(amount) as s')->pluck('s', 'mode');
+        foreach ([$rows, $khata] as $set) {
+            foreach ($set as $mode => $s) {
+                $sums[OrderPayment::MODES[$mode][1] ?? 'online'] += (float) $s;
+            }
         }
         DaySales::setPos($date, $sums);
     }

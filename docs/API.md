@@ -110,7 +110,7 @@ order_types[], pay_modes[], stages{delivery,advance}, print{width,footer,logo,au
 | GET | `/sales/customers/lookup?mobile=` | `{data: {id,name,mobile,address} \| null}` |
 | GET | `/sales/tables` | `data[] {id, name, area, seats, order: {id,total,items,guests,since} \| null}` |
 | GET | `/sales/orders?tab=` | `bills` (`date=` or `q=`) · `running` · `delivery` · `advance` · `held` |
-| POST | `/sales/orders` | body `cart[{item_id, variant_id?, qty, note?, kot_no?}]`, `mode` complete\|open\|hold, `payments[{mode,amount}]`, `type`, `discount_value`, `discount_type` amt\|pct, `customer_name`, `customer_mobile`, `note`, `table_id`, `guests`, `delivery_address`, `delivery_charge`, `due_at` "Y-m-d H:i", `details{flavour,weight,shape,message,eggless,instructions}` → `{data: order, print: lines[], kot: lines[]}` |
+| POST | `/sales/orders` | body `cart[{item_id, variant_id?, qty, note?, kot_no?}]`, `mode` complete\|open\|hold, `payments[{mode,amount}]`, `credit?` (₹ put on the customer's khata; mode complete, needs name + mobile; payments + credit = total), `credit_due?` "Y-m-d", `type`, `discount_value`, `discount_type` amt\|pct, `customer_name`, `customer_mobile`, `note`, `table_id`, `guests`, `delivery_address`, `delivery_charge`, `due_at` "Y-m-d H:i", `details{flavour,weight,shape,message,eggless,instructions}` → `{data: order, print: lines[], kot: lines[]}` |
 | PUT | `/sales/orders/{id}` | same body, for held/open orders (send `kot_no` back on lines already sent to the kitchen) |
 | GET | `/sales/orders/{id}` | order incl. `public_url`, `whatsapp_url`, `pdf_url` |
 | POST | `/sales/orders/{id}/kot` | numbers unsent lines → `{kot_no, order, print: lines[]}` |

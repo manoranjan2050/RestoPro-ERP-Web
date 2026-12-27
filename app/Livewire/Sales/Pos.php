@@ -64,6 +64,9 @@ class Pos extends Component
     public string $payMode = 'complete'; // complete | open (advance / pay later)
     public array $payments = [];
     public string $tendered = '';
+    /** Part of the bill put on the customer's khata, and the promised date (optional). */
+    public string $credit = '';
+    public string $credit_due = '';
 
     public bool $showHeld = false;
     public ?int $lastOrderId = null;
@@ -208,7 +211,7 @@ class Pos extends Component
     {
         $this->reset('cart', 'discount_value', 'discount_type', 'customer_mobile', 'customer_name', 'type', 'note', 'orderId',
             'table_id', 'guests', 'delivery_address', 'delivery_charge', 'due_date', 'due_time', 'details',
-            'payments', 'tendered', 'showPay', 'payMode', 'pickingItem', 'noteFor');
+            'payments', 'tendered', 'credit', 'credit_due', 'showPay', 'payMode', 'pickingItem', 'noteFor');
         $this->resetValidation();
     }
 
@@ -279,12 +282,32 @@ class Pos extends Component
         $this->payMode = $mode === 'open' ? 'open' : 'complete';
         $due = $this->payMode === 'open' ? 0.0 : $this->balance();
         $this->payments = [['mode' => 'cash', 'amount' => $due > 0 ? $this->plain($due) : '']];
-        $this->tendered = '';
+        $this->reset('tendered', 'credit', 'credit_due');
         $this->showPay = true;
+    }
+
+    /** Put whatever is not being paid now on the customer's khata. $all = nothing paid now. */
+    public function payCredit(bool $all = true): void
+    {
+        if ($this->payMode !== 'complete' || ! \App\Services\Khata::mayGiveCredit(Auth::user())) {
+            return;
+        }
+        if ($all) {
+            $this->payments = [['mode' => 'cash', 'amount' => '']];
+        }
+        $left = round($this->balance() - $this->paidSum(), 2);
+        $this->credit = $left > 0 ? $this->plain($left) : '';
+    }
+
+    public function dropCredit(): void
+    {
+        $this->reset('credit', 'credit_due');
+        $this->resetValidation();
     }
 
     public function payAll(string $mode): void
     {
+        $this->dropCredit();
         if (array_key_exists($mode, OrderPayment::MODES)) {
             $this->payments = [['mode' => $mode, 'amount' => $this->plain(max(0, $this->balance()))]];
         }
@@ -377,7 +400,8 @@ class Pos extends Component
             'held' => Order::where('status', 'held')->withCount('items')->latest()->limit(30)->get(),
             'picking' => $this->pickingItem ? Item::with(['variants' => fn ($q) => $q->where('is_active', true)])->find($this->pickingItem) : null,
             'last' => $this->lastOrderId ? Order::find($this->lastOrderId) : null,
-            'paidSum' => round(array_sum(array_map(fn ($p) => (float) ($p['amount'] ?: 0), $this->payments)), 2),
+            'paidSum' => $this->paidSum(),
+            'mayCredit' => \App\Services\Khata::mayGiveCredit(Auth::user()),
             'balance' => $this->balance(),
             'unsent' => collect($this->cart)->contains(fn ($c) => empty($c['kot_no'])),
         ]);
@@ -424,7 +448,8 @@ class Pos extends Component
             return Billing::save($this->cart, $this->opts() + ['mode' => $mode], $payments, Auth::user(), $this->orderId ? Order::find($this->orderId) : null);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
-            if ($this->showPay && $e->validator->errors()->hasAny(['table_id', 'delivery_address', 'due_at', 'customer_mobile'])) {
+            // (with credit the name + mobile are asked in the payment box itself)
+            if ($this->showPay && (float) $this->credit <= 0 && $e->validator->errors()->hasAny(['table_id', 'delivery_address', 'due_at', 'customer_mobile'])) {
                 $this->showPay = false; // the problem is on the bill panel, not in the payment box
             }
 
@@ -441,6 +466,11 @@ class Pos extends Component
         } catch (ValidationException) {
             return Billing::totals([], 0, 'amt');
         }
+    }
+
+    private function paidSum(): float
+    {
+        return round(array_sum(array_map(fn ($p) => (float) ($p['amount'] ?: 0), $this->payments)), 2);
     }
 
     /** What is still to be collected (total minus advances already taken). */
@@ -469,6 +499,7 @@ class Pos extends Component
             'table_id' => $this->table_id, 'guests' => $this->guests,
             'delivery_address' => $this->delivery_address, 'delivery_charge' => (float) $this->delivery_charge,
             'due_at' => $due, 'details' => $this->details,
+            'credit' => (float) $this->credit, 'credit_due' => $this->credit_due ?: null,
         ];
     }
 

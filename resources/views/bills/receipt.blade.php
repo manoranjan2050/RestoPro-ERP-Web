@@ -116,6 +116,7 @@
     @foreach ($pays as $p)
         <div class="row sm"><span>Paid by {{ $p['label'] }}</span><span>{{ $m($p['amount']) }}</span></div>
     @endforeach
+    @if ($credit > 0)<div class="row b"><span>On khata (credit)</span><span>{{ $m($credit) }}</span></div>@endif
     @if ($o->balance() > 0.009)<div class="row b"><span>Balance due</span><span>{{ $m($o->balance()) }}</span></div>@endif
 
     @if ($o->gst_enabled && $byRate->count())

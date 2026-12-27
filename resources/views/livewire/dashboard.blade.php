@@ -157,6 +157,10 @@
             <span class="font-medium text-rose-700 dark:text-rose-300">Owed to vendors</span>
             <span class="font-extrabold tabular-nums text-rose-700 dark:text-rose-300">{{ money($allDue) }}</span>
         </a>
+        <a href="{{ route('khata') }}" wire:navigate class="mt-2 flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3 text-sm dark:bg-emerald-500/10">
+            <span class="font-medium text-emerald-700 dark:text-emerald-300">To collect from customers</span>
+            <span class="font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{{ money($khataDue) }}</span>
+        </a>
     </div>
     </div>
 

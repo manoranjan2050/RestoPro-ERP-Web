@@ -37,6 +37,7 @@ class StaffShare extends Component
     public function unlock(): void
     {
         $staff = $this->staff();
+        $this->resetErrorBag();
         $key = 'share-pin:'.$staff->id.'|'.request()->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {

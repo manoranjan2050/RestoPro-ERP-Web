@@ -92,6 +92,7 @@
     @if ((float) $o->round_off != 0)<tr><td class="muted">Round off</td><td class="r">{{ number_format((float) $o->round_off, 2) }}</td></tr>@endif
     <tr class="grand"><td>Total</td><td class="r">{{ $m($o->total) }}</td></tr>
     @foreach ($pays as $p)<tr><td class="muted">Paid by {{ $p['label'] }}</td><td class="r">{{ $m($p['amount']) }}</td></tr>@endforeach
+    @if ($credit > 0)<tr><td><b>On khata (credit)</b></td><td class="r"><b>{{ $m($credit) }}</b></td></tr>@endif
     @if ($o->balance() > 0.009)<tr><td><b>Balance due</b></td><td class="r"><b>{{ $m($o->balance()) }}</b></td></tr>@endif
 </table>
 

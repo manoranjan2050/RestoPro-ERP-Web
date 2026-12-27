@@ -179,6 +179,8 @@ class SalesController extends Controller
             'payments.*.mode' => ['required', 'string'],
             'payments.*.amount' => ['required', 'numeric', 'min:0'],
             'payments.*.reference' => ['nullable', 'string', 'max:60'],
+            'credit' => ['nullable', 'numeric', 'min:0'],
+            'credit_due' => ['nullable', 'date'],
             'type' => ['nullable', 'string'],
             'discount_value' => ['nullable', 'numeric', 'min:0'],
             'discount_type' => ['nullable', 'in:amt,pct'],

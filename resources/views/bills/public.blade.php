@@ -56,6 +56,7 @@
             @if ((float) $o->round_off != 0)<div class="flex justify-between text-xs"><span class="text-slate-500">Round off</span><span class="tabular-nums">{{ number_format((float) $o->round_off, 2) }}</span></div>@endif
             <div class="flex justify-between border-t border-slate-200 pt-2 text-base font-extrabold dark:border-slate-700"><span>Total</span><span class="tabular-nums">{{ money($o->total) }}</span></div>
             @foreach ($pays as $p)<div class="flex justify-between text-xs text-slate-500"><span>Paid by {{ $p['label'] }}</span><span class="tabular-nums">{{ money($p['amount']) }}</span></div>@endforeach
+            @if ($credit > 0)<div class="flex justify-between text-sm font-semibold text-rose-600"><span>On khata (credit)</span><span class="tabular-nums">{{ money($credit) }}</span></div>@endif
         </div>
 
         <div class="border-t border-slate-100 p-5 dark:border-slate-800">

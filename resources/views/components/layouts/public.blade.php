@@ -11,7 +11,7 @@
     {{ $slot }}
     <div class="mt-10 flex items-center justify-center gap-2 text-xs text-slate-400">
         <x-brand-mark size="size-6" text="text-xs" radius="rounded-md" class="shadow-none" />
-        <span>Read-only staff statement · {{ \App\Models\Setting::get('business_name') }}</span>
+        <span>{{ $footer ?? 'Read-only staff statement' }} · {{ \App\Models\Setting::get('business_name') }}</span>
     </div>
     <x-dev-credit class="mt-3" />
 </div>

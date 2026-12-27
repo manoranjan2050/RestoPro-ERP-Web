@@ -59,7 +59,7 @@
                 <div class="min-w-0 flex-1">
                     <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">
                         {{ $o->number }}
-                        <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase {{ $statusBadge[$o->status] ?? 'bg-slate-100 text-slate-600' }}">{{ \App\Models\Order::STATUSES[$o->status] ?? $o->status }}</span>
+                        <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase {{ (float) $o->credit > 0 && $o->status === 'completed' ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400' : ($statusBadge[$o->status] ?? 'bg-slate-100 text-slate-600') }}">{{ $o->statusLabel() }}</span>
                         <span class="text-xs font-normal text-slate-500">{{ \App\Models\Order::TYPES[$o->type] ?? $o->type }}</span>
                     </p>
                     <p class="truncate text-xs text-slate-500">

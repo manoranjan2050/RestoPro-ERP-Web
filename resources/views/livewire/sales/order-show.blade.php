@@ -104,8 +104,11 @@
             @forelse ($o->payments as $p)
                 <div class="flex justify-between text-sm"><span>{{ \App\Models\OrderPayment::MODES[$p->mode][0] ?? $p->mode }}{{ $p->reference ? ' · '.$p->reference : '' }} <span class="text-xs text-slate-400">{{ $p->date->format('d M') }}</span></span><span class="tabular-nums">{{ money($p->amount) }}</span></div>
             @empty
-                <p class="text-sm text-slate-500">No payment (free / 100% discount).</p>
+                @if ((float) $o->credit <= 0)<p class="text-sm text-slate-500">No payment (free / 100% discount).</p>@endif
             @endforelse
+            @if ((float) $o->credit > 0)
+                <div class="flex justify-between text-sm font-semibold text-rose-600"><span>On khata (credit)@can('back-office')@if ($o->customer_id) · <a href="{{ route('khata.show', $o->customer_id) }}" wire:navigate class="underline">open khata</a>@endif @endcan</span><span class="tabular-nums">{{ money($o->credit) }}</span></div>
+            @endif
         </div>
         @if ($o->note)<p class="border-t border-slate-100 px-5 py-3 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">Note: {{ $o->note }}</p>@endif
     </div>

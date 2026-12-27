@@ -34,6 +34,7 @@ Built for Indian restaurants, dhabas, cafés and sweet shops. Runs on cheap shar
 - **Revenue log.** Presets for today, week, month and **financial year**. Group by day, week or month. Trend and payment-mode charts, CSV export.
 
 ### 🧾 Money out
+- **Customer khata (udhaar).** You gave / You got, due dates, late list, credit straight from a bill, ready-written **WhatsApp and SMS** messages, and a private page per customer with a **UPI QR**, PDF and optional PIN.
 - **Expenses.** Categories (Milk, Gas, Grocery, Vegetable, Koila…) with colours. **Paid, partly paid or unpaid**, payment mode, and a **bill photo** from your phone camera.
 - **Vendors and khata.** Opening balance, running statement, payments **settled FIFO** against the oldest bills, advance tracking, and the balance sent on **WhatsApp** in one tap.
 

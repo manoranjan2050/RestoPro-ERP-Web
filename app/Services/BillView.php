@@ -35,6 +35,7 @@ class BillView
             'byRate' => $order->items->groupBy(fn ($l) => (string) (float) $l->gst_rate)
                 ->map(fn ($g) => ['taxable' => round($g->sum('taxable'), 2), 'tax' => round($g->sum('tax'), 2)])->sortKeys(),
             'pays' => $order->payments->groupBy('mode')->map(fn ($g, $m) => ['label' => OrderPayment::MODES[$m][0] ?? $m, 'amount' => round($g->sum('amount'), 2)])->values(),
+            'credit' => (float) $order->credit, // put on the customer's khata
             'print' => self::printSettings(),
             'title' => $order->number ? ($order->gst_enabled ? 'TAX INVOICE' : 'BILL') : ($order->type === 'advance' ? 'ADVANCE RECEIPT' : 'ORDER'),
         ];
@@ -71,6 +72,9 @@ class BillView
             ."\n".($order->number ? "Bill {$order->number}" : $order->ref()).' · '.money($order->total)
             .($order->due_at ? "\nPickup: ".$order->due_at->format('D d M, h:i A') : '')
             .($order->balance() > 0.009 ? "\nBalance due: ".money($order->balance()) : '')
+            .((float) $order->credit > 0 && $order->customer ? "\nAdded to your khata: ".money($order->credit)
+                ."\nTotal due: ".Khata::balanceText(Khata::balance($order->customer))
+                .(($k = Khata::shareUrl($order->customer)) ? "\nSee your khata: {$k}" : '') : '')
             ."\nView / download: {$url}";
 
         return 'https://wa.me/'.($order->customer_mobile ? '91'.$order->customer_mobile : '').'?text='.rawurlencode($text);

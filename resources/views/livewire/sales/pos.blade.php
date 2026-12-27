@@ -318,7 +318,35 @@
                 <button wire:click="addSplit" class="text-sm font-semibold text-brand-600 hover:underline">+ Split payment</button>
             </div>
 
-            @php $diff = $payMode === 'open' ? 0.0 : round($balance - $paidSum, 2); $over = round($paidSum - $balance, 2); $cashIn = collect($payments)->where('mode', 'cash')->sum(fn ($p) => (float) ($p['amount'] ?: 0)); @endphp
+            {{-- Khata (credit) --}}
+            @if ($payMode === 'complete' && $mayCredit)
+                @if ((float) $credit > 0 || $credit !== '')
+                    <div class="mt-4 space-y-3 rounded-2xl bg-rose-50 p-4 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:ring-rose-500/30">
+                        <div class="flex items-center gap-2">
+                            <x-icon name="wallet" class="size-5 text-rose-600" />
+                            <span class="flex-1 text-sm font-bold text-rose-700 dark:text-rose-300">On customer's khata</span>
+                            <div class="relative w-32">
+                                <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-400">{{ $cur }}</span>
+                                <input wire:model.live.debounce.300ms="credit" type="number" min="0" step="0.01" class="input pl-7 tabular-nums" aria-label="Credit amount">
+                            </div>
+                            <button wire:click="dropCredit" class="rounded-lg p-1 text-slate-400 hover:text-rose-600" aria-label="Remove credit"><x-icon name="x" class="size-4" /></button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input wire:model.live.debounce.400ms="customer_mobile" class="input" inputmode="numeric" placeholder="Mobile" aria-label="Customer mobile">
+                            <input wire:model="customer_name" class="input" maxlength="80" placeholder="Name" aria-label="Customer name">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-slate-500">Will pay by <input wire:model="credit_due" type="date" min="{{ today()->toDateString() }}" class="input w-40 py-1.5"> (optional)</label>
+                        @error('credit') <p class="error">{{ $message }}</p> @enderror
+                        @error('customer_mobile') <p class="error">{{ $message }}</p> @enderror
+                    </div>
+                @else
+                    <button wire:click="payCredit({{ $paidSum > 0 && round($balance - $paidSum, 2) > 0.009 ? 'false' : 'true' }})" class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-rose-600 ring-1 ring-rose-200 transition hover:bg-rose-50 dark:ring-rose-500/30 dark:hover:bg-rose-500/10">
+                        <x-icon name="wallet" class="size-4" /> {{ $paidSum > 0 && round($balance - $paidSum, 2) > 0.009 ? 'Put remaining '.money($balance - $paidSum).' on khata' : 'Full bill on khata (credit)' }}
+                    </button>
+                @endif
+            @endif
+
+            @php $diff = $payMode === 'open' ? 0.0 : round($balance - $paidSum - (float) $credit, 2); $over = round($paidSum - $balance, 2); $cashIn = collect($payments)->where('mode', 'cash')->sum(fn ($p) => (float) ($p['amount'] ?: 0)); @endphp
             @if ($cashIn > 0)
                 <div class="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
                     <span class="text-slate-500">Cash given</span>
@@ -412,7 +440,7 @@
             <div class="text-center">
                 <span class="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15"><x-icon name="check" class="size-8" /></span>
                 <h2 class="mt-3 text-xl font-extrabold">{{ $last->status === 'completed' ? 'Bill saved' : ($last->type === 'advance' ? 'Order booked' : 'Order saved') }}</h2>
-                <p class="text-sm text-slate-500">{{ $last->ref() }} · {{ money($last->total) }}{{ $last->balance() > 0.009 ? ' · balance '.money($last->balance()) : '' }}</p>
+                <p class="text-sm text-slate-500">{{ $last->ref() }} · {{ money($last->total) }}{{ $last->balance() > 0.009 ? ' · balance '.money($last->balance()) : '' }}{{ (float) $last->credit > 0 ? ' · '.money($last->credit).' on khata' : '' }}</p>
                 @if ($last->due_at)<p class="text-sm font-semibold text-brand-600">Pickup {{ $last->due_at->format('D d M, h:i A') }}</p>@endif
                 <div class="mt-5 grid grid-cols-2 gap-2">
                     <button type="button" @click="printIn('printer', '{{ route('orders.print', $last) }}?auto=1')" class="btn-ghost justify-center">🖨️ Print</button>
@@ -421,6 +449,10 @@
                     @endif
                     <a href="{{ route('orders.pdf', $last) }}?view=1" target="_blank" class="btn-ghost justify-center">PDF</a>
                     <a href="{{ route('orders.show', $last) }}" wire:navigate class="btn-ghost justify-center">View bill</a>
+                    @if ((float) $last->credit > 0 && $last->customer)
+                        <a href="{{ \App\Services\Khata::smsUrl($last->customer, \App\Services\Khata::message('credit', $last->customer, $last->khataEntry)) }}" class="btn-ghost justify-center text-sky-600">SMS</a>
+                        @can('back-office')<a href="{{ route('khata.show', $last->customer) }}" wire:navigate class="btn-ghost justify-center">Open khata</a>@endcan
+                    @endif
                     <button wire:click="dismissLast" autofocus class="btn-primary col-span-2 justify-center py-3">New bill</button>
                 </div>
             </div>

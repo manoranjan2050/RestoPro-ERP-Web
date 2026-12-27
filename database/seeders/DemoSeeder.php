@@ -168,7 +168,30 @@ class DemoSeeder extends Seeder
         \App\Services\Billing::save([['item_id' => $by('Chocolate Truffle')->id, 'variant_id' => $size('Chocolate Truffle', '1 kg'), 'qty' => 2]],
             ['mode' => 'open', 'type' => 'advance', 'due_at' => today()->setTime(19, 0), 'customer_name' => 'Sneha Mishra', 'customer_mobile' => '9000000105',
                 'details' => ['shape' => 'Heart', 'message' => 'Happy Anniversary']], [['mode' => 'cash', 'amount' => 1000]], $user);
+        $this->seedKhata($user);
         \App\Models\Setting::put('app_mode', env('DEMO_MODE') === 'advanced' ? 'advanced' : $wasMode);
+    }
+
+    /** Sample customer khata: someone late, someone with a promised date, someone settled. */
+    private function seedKhata(\App\Models\User $user): void
+    {
+        if (\App\Models\CustomerEntry::exists()) {
+            return;
+        }
+        $c = \App\Models\Customer::whereIn('mobile', ['9000000101', '9000000102', '9000000103', '9000000104'])->get()->keyBy('mobile');
+        if ($c->count() < 4) {
+            return;
+        }
+        $day = fn (int $ago) => today()->subDays($ago)->toDateString();
+        $k = \App\Services\Khata::class;
+        \App\Models\Setting::put('khata_upi_id', 'demo.shop@upi');
+        $k::credit($c['9000000101'], 1850, $user, ['date' => $day(24), 'due_date' => $day(4), 'note' => '2 kg birthday cake']);
+        $k::payment($c['9000000101'], 1000, 'upi', $user, ['date' => $day(15)]);
+        $k::credit($c['9000000101'], 420, $user, ['date' => $day(6), 'note' => 'Pastries']);
+        $k::credit($c['9000000102'], 640, $user, ['date' => $day(3), 'due_date' => today()->addDays(5)->toDateString(), 'note' => 'Office snacks']);
+        $k::credit($c['9000000103'], 300, $user, ['date' => $day(12)]);
+        $k::payment($c['9000000103'], 300, 'cash', $user, ['date' => $day(2)]);
+        $k::payment($c['9000000104'], 500, 'cash', $user, ['date' => $day(1), 'note' => 'Advance for party order']);
     }
 
     private function seedStaff(int $days): void

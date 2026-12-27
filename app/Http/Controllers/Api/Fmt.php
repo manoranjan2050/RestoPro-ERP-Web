@@ -47,7 +47,7 @@ class Fmt
             'gst_enabled' => $o->gst_enabled, 'subtotal' => self::money($o->subtotal), 'discount_type' => $o->discount_type,
             'discount_value' => self::money($o->discount_value), 'discount' => self::money($o->discount), 'taxable' => self::money($o->taxable),
             'cgst' => self::money($o->cgst), 'sgst' => self::money($o->sgst), 'round_off' => self::money($o->round_off),
-            'total' => self::money($o->total), 'paid' => self::money($o->paid), 'balance' => self::money($o->balance()),
+            'total' => self::money($o->total), 'paid' => self::money($o->paid), 'credit' => self::money($o->credit), 'balance' => self::money($o->balance()),
             'note' => $o->note, 'cancel_reason' => $o->cancel_reason,
             'billed_at' => $o->billed_at?->toIso8601String(), 'created_at' => $o->created_at?->toIso8601String(),
             'items' => $o->items->map(fn ($l) => [

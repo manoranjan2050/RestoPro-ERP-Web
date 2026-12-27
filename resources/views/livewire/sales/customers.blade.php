@@ -42,6 +42,7 @@
                     <a href="tel:{{ $x->mobile }}" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Call</a>
                     <a href="{{ $x->whatsappUrl() }}" target="_blank" rel="noopener" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10">WhatsApp</a>
                 @endif
+                <a href="{{ route('khata.show', $x) }}" wire:navigate class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-500/10">Khata</a>
                 <button wire:click="edit({{ $x->id }})" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Edit</button>
                 @can('delete-records')
                     <button wire:click="confirmDelete({{ $x->id }})" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10">Delete</button>
