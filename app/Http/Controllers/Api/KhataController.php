@@ -68,15 +68,8 @@ class KhataController extends Controller
     /** POST /khata/{customer}/entries — type credit|payment, amount, date, due_date?, mode (payment), note?, photo? */
     public function store(Request $request, Customer $customer)
     {
-        $d = $request->validate([
-            'type' => ['required', 'in:credit,payment'],
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999'],
-            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
-            'mode' => ['required_if:type,payment', 'nullable', Rule::in(array_keys(OrderPayment::MODES))],
-            'note' => ['nullable', 'string', 'max:255'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-        ], ['due_date.after_or_equal' => 'The due date must be on or after the entry date.']);
+        $d = $this->entryData($request, ['type' => ['required', 'in:credit,payment'],
+            'mode' => ['required_if:type,payment', 'nullable', Rule::in(array_keys(OrderPayment::MODES))]]);
 
         $o = ['date' => $d['date'], 'note' => $d['note'] ?? null, 'photo' => $request->file('photo')];
         $e = $d['type'] === 'payment'
@@ -86,6 +79,51 @@ class KhataController extends Controller
         return response()->json([
             'data' => $this->entry($e), 'balance' => Khata::balance($customer), 'message' => $this->message($e->type, $customer, $e),
         ], 201);
+    }
+
+    /** PUT /khata/entries/{entry} (POST + _method=PUT with a photo) — amount, date, due_date?, mode?, note?, photo?, remove_photo? */
+    public function update(Request $request, CustomerEntry $entry)
+    {
+        $d = $this->entryData($request, [
+            'mode' => [Rule::requiredIf(! $entry->isCredit()), 'nullable', Rule::in(array_keys(OrderPayment::MODES))],
+            'remove_photo' => ['nullable', 'boolean'],
+        ]);
+        $e = Khata::update($entry, ['photo' => $request->file('photo'), 'remove_photo' => $request->boolean('remove_photo')] + $d);
+
+        return response()->json(['data' => $this->entry($e->fresh()), 'balance' => Khata::balance($e->customer), 'message' => $this->message($e->type, $e->customer, $e)]);
+    }
+
+    private function entryData(Request $request, array $extra): array
+    {
+        return $request->validate($extra + [
+            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
+            'note' => ['nullable', 'string', 'max:255'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], ['due_date.after_or_equal' => 'The due date must be on or after the entry date.']);
+    }
+
+    /** PUT /khata/{customer} {name, mobile?} */
+    public function updateCustomer(Request $request, Customer $customer)
+    {
+        $request->merge(['name' => trim((string) $request->name), 'mobile' => User::normaliseMobile($request->mobile ?: null)]);
+        $d = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'mobile' => ['nullable', 'digits:10', Rule::unique('customers', 'mobile')->ignore($customer->id)],
+        ], ['mobile.unique' => 'Another customer already has this mobile.']);
+        $customer->update(['name' => $d['name'], 'mobile' => $d['mobile'] ?? null]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** DELETE /khata/{customer} — owner only, and only when the khata is empty. */
+    public function destroyCustomer(Customer $customer)
+    {
+        Gate::authorize('delete-records');
+        Khata::deleteCustomer($customer);
+
+        return response()->json(['ok' => true]);
     }
 
     /** GET /khata/entries/{entry}/message — to send the message for an older entry again. */

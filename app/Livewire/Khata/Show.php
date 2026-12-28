@@ -5,6 +5,7 @@ namespace App\Livewire\Khata;
 use App\Models\Customer;
 use App\Models\CustomerEntry;
 use App\Models\OrderPayment;
+use App\Models\User;
 use App\Services\Khata;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +30,13 @@ class Show extends Component
     public string $mode = 'cash';
     public string $note = '';
     public $photo;
+    /** Entry being corrected (null = new). */
+    public ?int $editingId = null;
+    public bool $removePhoto = false;
+
+    public bool $showCustomer = false;
+    public string $name = '';
+    public string $mobile = '';
 
     /** Entry just saved — shows the "tell the customer" box. */
     public ?int $notifyId = null;
@@ -51,6 +59,19 @@ class Show extends Component
         $this->amount = $this->form === 'payment' && $b > 0 ? rtrim(rtrim(number_format($b, 2, '.', ''), '0'), '.') : '';
     }
 
+    public function edit(int $id): void
+    {
+        $e = $this->customer->entries()->findOrFail($id);
+        $this->resetForm();
+        $this->editingId = $e->id;
+        $this->form = $e->type;
+        $this->amount = rtrim(rtrim(number_format((float) $e->amount, 2, '.', ''), '0'), '.');
+        $this->date = $e->date->toDateString();
+        $this->due_date = $e->due_date?->toDateString() ?? '';
+        $this->mode = $e->mode ?? 'cash';
+        $this->note = (string) $e->note;
+    }
+
     public function save(): void
     {
         $this->validate([
@@ -62,6 +83,16 @@ class Show extends Component
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], ['due_date.after_or_equal' => 'The due date must be on or after the entry date.'], ['due_date' => 'due date']);
 
+        if ($this->editingId) {
+            Khata::update($this->customer->entries()->findOrFail($this->editingId), [
+                'amount' => (float) $this->amount, 'date' => $this->date, 'due_date' => $this->due_date ?: null, 'mode' => $this->mode,
+                'note' => $this->note, 'photo' => $this->photo ?: null, 'remove_photo' => $this->removePhoto,
+            ]);
+            $this->resetForm();
+            $this->dispatch('toast', message: 'Entry updated');
+
+            return;
+        }
         $o = ['date' => $this->date, 'note' => $this->note, 'photo' => $this->photo ?: null];
         $e = $this->form === 'payment'
             ? Khata::payment($this->customer, (float) $this->amount, $this->mode, Auth::user(), $o)
@@ -97,6 +128,37 @@ class Show extends Component
             $this->dispatch('toast', message: $e->getMessage());
         }
         $this->confirmingDelete = null;
+    }
+
+    // ------------------------------------------------------------------ customer
+
+    public function editCustomer(): void
+    {
+        $this->resetValidation();
+        $this->name = $this->customer->name;
+        $this->mobile = (string) $this->customer->mobile;
+        $this->showCustomer = true;
+    }
+
+    public function saveCustomer(): void
+    {
+        $this->name = trim($this->name);
+        $this->mobile = (string) User::normaliseMobile($this->mobile ?: null);
+        $this->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'mobile' => ['nullable', 'digits:10', Rule::unique('customers', 'mobile')->ignore($this->customer->id)],
+        ], ['mobile.unique' => 'Another customer already has this mobile.']);
+        $this->customer->update(['name' => $this->name, 'mobile' => $this->mobile ?: null]);
+        $this->showCustomer = false;
+        $this->dispatch('toast', message: 'Customer updated');
+    }
+
+    public function deleteCustomer()
+    {
+        Gate::authorize('delete-records');
+        Khata::deleteCustomer($this->customer);
+
+        return $this->redirectRoute('khata', navigate: true);
     }
 
     // ------------------------------------------------------------------ share link
@@ -139,7 +201,7 @@ class Show extends Component
     public function cancel(): void
     {
         $this->resetForm();
-        $this->reset('notifyId', 'confirmingDelete', 'showShare', 'pin');
+        $this->reset('notifyId', 'confirmingDelete', 'showShare', 'pin', 'showCustomer', 'name', 'mobile');
     }
 
     public function render()
@@ -157,13 +219,14 @@ class Show extends Component
             'reminder' => $balance > 0 ? Khata::message('reminder', $this->customer) : null,
             'entry' => $entry,
             'entryText' => $entry ? Khata::message($entry->type, $this->customer, $entry) : null,
+            'editing' => $this->editingId ? $rows->firstWhere('id', $this->editingId) : null,
             'link' => $this->showShare ? Khata::shareUrl($this->customer) : null,
         ])->title($this->customer->name.' · Khata');
     }
 
     private function resetForm(): void
     {
-        $this->reset('form', 'amount', 'date', 'due_date', 'mode', 'note', 'photo');
+        $this->reset('form', 'amount', 'date', 'due_date', 'mode', 'note', 'photo', 'editingId', 'removePhoto');
         $this->resetValidation();
     }
 }

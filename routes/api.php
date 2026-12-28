@@ -80,8 +80,11 @@ Route::prefix('v1')->name('api.')->group(function () {
             Route::post('/customers', 'storeCustomer')->name('customers');
             Route::get('/entries/{entry}/message', 'entryMessage')->name('message');
             Route::get('/entries/{entry}/photo', 'photo')->name('photo');
+            Route::put('/entries/{entry}', 'update')->name('update');
             Route::delete('/entries/{entry}', 'destroy')->name('destroy');
             Route::get('/{customer}', 'show')->whereNumber('customer')->name('show');
+            Route::put('/{customer}', 'updateCustomer')->whereNumber('customer')->name('customers.update');
+            Route::delete('/{customer}', 'destroyCustomer')->whereNumber('customer')->name('customers.destroy');
             Route::get('/{customer}/pdf', 'pdf')->whereNumber('customer')->name('pdf');
             Route::post('/{customer}/entries', 'store')->whereNumber('customer')->name('store');
             Route::post('/{customer}/reminded', 'reminded')->whereNumber('customer')->name('reminded');
@@ -93,6 +96,7 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::post('/staff', [StaffController::class, 'store']);
         Route::get('/staff/{staff}', [StaffController::class, 'show']);
         Route::put('/staff/{staff}', [StaffController::class, 'update']);
+        Route::delete('/staff/{staff}', [StaffController::class, 'destroy']);
         Route::get('/staff/{staff}/ledger', [StaffController::class, 'ledger']);
         Route::get('/staff/{staff}/attendance', [StaffController::class, 'attendance']);
         Route::get('/staff/{staff}/payments', [StaffController::class, 'payments']);

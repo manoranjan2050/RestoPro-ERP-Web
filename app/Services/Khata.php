@@ -104,6 +104,63 @@ class Khata
         });
     }
 
+    /**
+     * Correct an entry. The type never changes; delete and add again for that. Credit from a bill keeps the bill's
+     * amount and date, so only its due date and note can change here.
+     * @param array{amount: float, date: string, due_date?: ?string, mode?: ?string, note?: ?string, photo?: ?UploadedFile, remove_photo?: bool} $d
+     */
+    public static function update(CustomerEntry $e, array $d): CustomerEntry
+    {
+        $new = ['note' => mb_substr(trim((string) ($d['note'] ?? '')), 0, 255) ?: null];
+        if ($e->isCredit()) {
+            $new['due_date'] = ! empty($d['due_date']) ? $d['due_date'] : null;
+        }
+        if (! $e->order_id) {
+            $amount = round((float) $d['amount'], 2);
+            if ($amount <= 0 || $amount > 9999999) {
+                throw ValidationException::withMessages(['amount' => 'Enter the amount.']);
+            }
+            $new += ['amount' => $amount, 'date' => Carbon::parse($d['date'])->toDateString()];
+            if (! $e->isCredit()) {
+                if (! array_key_exists((string) ($d['mode'] ?? ''), OrderPayment::MODES)) {
+                    throw ValidationException::withMessages(['mode' => 'Choose how the money was received.']);
+                }
+                $new['mode'] = $d['mode'];
+            }
+        }
+        $photo = $d['photo'] ?? null;
+        $old = $e->photo_path;
+        if ($photo) {
+            $new['photo_path'] = $photo->store('bills/'.substr((string) ($new['date'] ?? $e->date->toDateString()), 0, 7), CustomerEntry::PHOTO_DISK) ?: null;
+        } elseif (! empty($d['remove_photo'])) {
+            $new['photo_path'] = null;
+        }
+
+        DB::transaction(function () use ($e, $new) {
+            $before = $e->date->toDateString();
+            $e->update($new);
+            if ($e->in_sales) { // the money may have moved to another day
+                foreach (array_unique([$before, $e->date->toDateString()]) as $day) {
+                    Billing::syncDay($day);
+                }
+            }
+        });
+        if ($old && array_key_exists('photo_path', $new)) {
+            Storage::disk(CustomerEntry::PHOTO_DISK)->delete($old);
+        }
+
+        return $e;
+    }
+
+    /** Remove a customer from the book. Refused while the khata has entries, so no money record is lost. */
+    public static function deleteCustomer(Customer $c): void
+    {
+        if ($c->entries()->exists()) {
+            throw ValidationException::withMessages(['customer' => 'This khata has entries. Delete the entries first.']);
+        }
+        $c->delete();
+    }
+
     /** Delete a hand-written entry. Credit from a bill goes away only when the bill is cancelled. */
     public static function delete(CustomerEntry $e): void
     {

@@ -86,9 +86,10 @@ class StaffController extends Controller
 
         return response()->json([
             'month' => $start->format('Y-m'),
-            'data' => Attendance::where('staff_id', $staff->id)
+            // (object): an empty month must still be {} — PHP would send [] and the app could not read it
+            'data' => (object) Attendance::where('staff_id', $staff->id)
                 ->whereBetween('date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])
-                ->orderBy('date')->get()->mapWithKeys(fn ($a) => [$a->date->toDateString() => $a->status]),
+                ->orderBy('date')->get()->mapWithKeys(fn ($a) => [$a->date->toDateString() => $a->status])->all(),
         ]);
     }
 
@@ -98,6 +99,23 @@ class StaffController extends Controller
     public function payments(Staff $staff)
     {
         return response()->json(['data' => $staff->payments()->orderByDesc('date')->orderByDesc('id')->get()->map(fn ($p) => Fmt::staffPayment($p))]);
+    }
+
+    /** DELETE /staff/{id} (owner) — someone with attendance or payments is marked as left instead, so the books stay right. */
+    public function destroy(Staff $staff)
+    {
+        Gate::authorize('delete-records');
+        if ($staff->payments()->exists() || Attendance::where('staff_id', $staff->id)->exists()) {
+            $staff->update(['is_active' => false, 'leaving_date' => $staff->leaving_date ?? today()->max($staff->joining_date)->toDateString()]);
+
+            return response()->json(['ok' => true, 'deactivated' => true]);
+        }
+        if ($staff->photo_path) {
+            Storage::disk('public')->delete($staff->photo_path);
+        }
+        $staff->delete();
+
+        return response()->json(['ok' => true, 'deactivated' => false]);
     }
 
     public function storePayment(Request $request, Staff $staff)

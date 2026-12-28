@@ -73,7 +73,7 @@ Expense fields: `amount`, `paid_at_purchase`, `paid_total` (incl. vendor khata p
 
 ## Customer khata
 
-`/meta` → `api {khata, revenue, attendance_month}` tells the app which of these newer endpoints the server has.
+`/meta` → `api {khata, revenue, attendance_month, khata_edit, staff_delete}` tells the app which of these newer endpoints the server has.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -81,8 +81,10 @@ Expense fields: `amount`, `paid_at_purchase`, `paid_total` (incl. vendor khata p
 | POST | `/khata/customers` | `name`, `mobile?` → `{id, name, existing}`; an existing mobile opens that customer |
 | GET | `/khata/{customer}` | `balance`, `given`, `got`, `next_due`, `reminder{text, sms}`, `share{url, enabled, has_pin}`, `pdf_url`, `rows[]` newest first with `running` |
 | POST | `/khata/{customer}/entries` | multipart: `type` credit\|payment, `amount`, `date`, `due_date?`, `mode` (payment: cash\|upi\|card…), `note?`, `photo?` → `{data, balance, message{text, sms}}` |
+| PUT | `/khata/entries/{id}` | same fields without `type`, plus `remove_photo?`; with a photo send POST + `_method=PUT`. Credit from a bill: only `due_date` and `note` change |
 | GET | `/khata/entries/{id}/message` | the ready WhatsApp / SMS text again |
 | DELETE | `/khata/entries/{id}` | owner only; 422 for credit that belongs to a bill |
+| PUT / DELETE | `/khata/{customer}` | PUT `name`, `mobile?`; DELETE owner only, 422 while the khata has entries |
 | POST | `/khata/{customer}/reminded` | remembers when the last reminder was sent |
 | POST | `/khata/{customer}/share` | `enabled?`, `regenerate?`, `pin?` (4 digits), `remove_pin?` |
 | GET | `/khata/{customer}/pdf`, `/khata/entries/{id}/photo` | file downloads |
@@ -94,6 +96,7 @@ Expense fields: `amount`, `paid_at_purchase`, `paid_total` (incl. vendor khata p
 | GET | `/staff?show=active\|left\|all` | each with `balance` (+ to pay / − advance) and `today` status |
 | POST / PUT | `/staff`, `/staff/{id}` | `name`, `mobile?`, `designation?`, `joining_date`, `leaving_date?`, `salary_type` (monthly/daily), `salary_amount`, `opening_balance?` (− = they owe you), `id_type?`, `id_number?`, `address?`, `emergency_contact?`, `note?`, `is_active?`, `photo?` |
 | GET | `/staff/{id}?month=` | profile + month breakdown (`counts`, `paid_days`, `work_value`, `opening`, `closing`, `payments[]`) |
+| DELETE | `/staff/{id}` | owner; staff with history are marked as left (`deactivated: true`) |
 | GET | `/staff/{id}/ledger?fy=2026` | monthly carry-forward rows + full-year `totals` |
 | GET | `/staff/{id}/attendance?month=` | `{"2026-11-01": "P", …}` |
 | GET / POST | `/staff/{id}/payments` | `date`, `type` (salary/advance/bonus/deduction), `amount`, `payment_mode` (not for deduction), `for_month?`, `note?` |

@@ -22,6 +22,7 @@
         <div class="flex flex-wrap gap-2 border-t border-slate-100 p-4 dark:border-slate-800">
             <button wire:click="openShare" class="btn-ghost py-2"><x-icon name="eye" class="size-4" /> Customer's page</button>
             <a href="{{ route('khata.pdf', $customer) }}" class="btn-ghost py-2"><x-icon name="doc" class="size-4" /> PDF</a>
+            <button wire:click="editCustomer" class="btn-ghost py-2">Edit customer</button>
         </div>
     </div>
 
@@ -42,6 +43,7 @@
                     <p class="text-xs text-slate-500">{{ $e->date->format('d M Y') }}{{ $e->note ? ' · '.$e->note : '' }}{{ $e->due_date ? ' · due '.$e->due_date->format('d M') : '' }}</p>
                     <p class="mt-0.5 flex flex-wrap gap-x-3 text-xs"><span class="tabular-nums text-slate-400">Balance {{ \App\Services\Khata::balanceText($e->running) }}</span>
                         <button wire:click="notify({{ $e->id }})" class="font-semibold text-teal-700 hover:underline dark:text-teal-400">Send</button>
+                        <button wire:click="edit({{ $e->id }})" class="font-semibold text-slate-600 hover:underline dark:text-slate-300">Edit</button>
                         @if ($e->photo_path)<a href="{{ route('khata.photo', $e) }}" target="_blank" class="font-semibold text-slate-600 hover:underline dark:text-slate-300">Photo</a>@endif
                         @can('delete-records') @if (! $e->order_id)<button wire:click="confirmDelete({{ $e->id }})" class="font-semibold text-slate-400 hover:text-rose-600">Delete</button>@endif @endcan</p>
                 </div>
@@ -61,9 +63,10 @@
 
     {{-- New entry --}}
     @if ($form)
-        <x-modal :title="$form === 'credit' ? 'You gave on credit' : 'You got money'" size="max-w-md">
+        <x-modal :title="($editing ? 'Edit: ' : '').($form === 'credit' ? 'You gave on credit' : 'You got money')" size="max-w-md">
             <form wire:submit="save" class="space-y-4">
-                <div>
+                @if ($editing?->order_id)<p class="rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">{{ money($editing->amount) }} from a bill. The amount and date come from the bill; you can change the due date and note.</p>@endif
+                <div @class(['hidden' => $editing?->order_id])>
                     <label class="label" for="ke-amt">Amount</label>
                     <div class="relative">
                         <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-2xl font-bold text-slate-400">{{ $cur }}</span>
@@ -79,7 +82,7 @@
                     </div>
                 @endif
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="label" for="ke-date">Date</label><input id="ke-date" wire:model="date" type="date" max="{{ today()->toDateString() }}" class="input">@error('date') <p class="error">{{ $message }}</p> @enderror</div>
+                    <div @class(['hidden' => $editing?->order_id])><label class="label" for="ke-date">Date</label><input id="ke-date" wire:model="date" type="date" max="{{ today()->toDateString() }}" class="input">@error('date') <p class="error">{{ $message }}</p> @enderror</div>
                     @if ($form === 'credit')
                         <div><label class="label" for="ke-due">Will pay by <span class="font-normal text-slate-400">(optional)</span></label><input id="ke-due" wire:model="due_date" type="date" class="input">@error('due_date') <p class="error">{{ $message }}</p> @enderror</div>
                     @endif
@@ -88,6 +91,7 @@
                 <div>
                     <label class="label" for="ke-photo">Photo of bill <span class="font-normal text-slate-400">(optional, only you see it)</span></label>
                     <input id="ke-photo" wire:model="photo" type="file" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold dark:file:bg-slate-800">
+                    @if ($editing?->photo_path)<label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" wire:model="removePhoto"> Remove the photo saved now</label>@endif
                     @error('photo') <p class="error">{{ $message }}</p> @enderror
                 </div>
                 <button wire:loading.attr="disabled" wire:target="save,photo" @class(['w-full rounded-xl py-3 text-base font-bold text-white disabled:opacity-50', 'bg-rose-600 hover:bg-rose-700' => $form === 'credit', 'bg-emerald-700 hover:bg-emerald-800' => $form === 'payment'])>Save</button>
@@ -107,6 +111,20 @@
             <div class="rounded-2xl rounded-tl-sm bg-[#e7fbd9] p-4 text-sm leading-relaxed text-slate-800"><p class="whitespace-pre-line break-words">{{ $entryText }}</p></div>
             <x-tell-customer :customer="$customer" :text="$entryText" class="mt-4" />
             <button wire:click="cancel" class="btn-ghost mt-2 w-full justify-center">Done</button>
+        </x-modal>
+    @endif
+
+    @if ($showCustomer)
+        <x-modal title="Edit customer" size="max-w-sm">
+            <form wire:submit="saveCustomer" class="space-y-4">
+                <div><label class="label" for="kc-name">Name</label><input id="kc-name" wire:model="name" class="input" maxlength="80">@error('name') <p class="error">{{ $message }}</p> @enderror</div>
+                <div><label class="label" for="kc-mob">Mobile</label><input id="kc-mob" wire:model="mobile" type="tel" inputmode="numeric" class="input">@error('mobile') <p class="error">{{ $message }}</p> @enderror</div>
+                @error('customer') <p class="error">{{ $message }}</p> @enderror
+                <div class="flex items-center gap-2">
+                    @can('delete-records') @if ($rows->isEmpty())<button type="button" wire:click="deleteCustomer" wire:confirm="Delete {{ $customer->name }}?" class="btn-ghost text-rose-600">Delete</button>@else<span class="text-xs text-slate-500">To delete this customer, delete the entries first.</span>@endif @endcan
+                    <button class="btn-primary ml-auto">Save</button>
+                </div>
+            </form>
         </x-modal>
     @endif
 
