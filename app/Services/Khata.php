@@ -214,7 +214,8 @@ class Khata
     }
 
     /**
-     * The khata home list: late first, then the biggest balance.
+     * The khata home list: late first, then the biggest balance, then the newest customer.
+     * "all" also holds customers without entries, so someone just added (or whose entries were deleted) is never lost.
      * @return array{rows: Collection, totals: array, counts: array, has_any: bool}
      */
     public static function overview(string $search = '', string $show = 'due'): array
@@ -223,11 +224,11 @@ class Khata
         $entries = CustomerEntry::orderBy('date')->orderBy('id')->get(['id', 'customer_id', 'type', 'amount', 'date', 'due_date'])->groupBy('customer_id');
         $today = today();
 
-        $rows = Customer::search($search)->whereIn('id', $balances->keys())->get()->map(function ($c) use ($balances, $entries, $today) {
-            $b = $balances[$c->id];
+        $rows = Customer::search($search)->latest('id')->get()->map(function ($c) use ($balances, $entries, $today) {
+            $b = $balances[$c->id] ?? 0.0;
             $due = $b > 0 ? self::nextDue($entries[$c->id]) : null;
 
-            return ['c' => $c, 'balance' => $b, 'due' => $due, 'late' => $due && $due->lte($today), 'last' => $entries[$c->id]->last()];
+            return ['c' => $c, 'balance' => $b, 'due' => $due, 'late' => $due && $due->lte($today), 'last' => $entries->get($c->id)?->last()];
         });
         $late = $rows->where('late', true);
         $owing = $rows->filter(fn ($r) => $r['balance'] > 0);
@@ -240,7 +241,7 @@ class Khata
             'rows' => $list->sortBy([fn ($a, $b) => $b['late'] <=> $a['late'], fn ($a, $b) => $b['balance'] <=> $a['balance']])->values(),
             'totals' => self::totals($balances),
             'counts' => ['due' => $owing->count(), 'late' => $late->count(), 'advance' => $advance->count(), 'all' => $rows->count()],
-            'has_any' => $balances->isNotEmpty(),
+            'has_any' => $balances->isNotEmpty() || Customer::exists(),
         ];
     }
 

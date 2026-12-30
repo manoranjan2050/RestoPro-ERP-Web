@@ -29,7 +29,7 @@ class KhataController extends Controller
             'totals' => $o['totals'], 'counts' => $o['counts'], 'upi_set' => (bool) Setting::get('khata_upi_id'),
             'data' => $o['rows']->map(fn ($r) => [
                 'id' => $r['c']->id, 'name' => $r['c']->name, 'mobile' => $r['c']->mobile, 'balance' => $r['balance'],
-                'next_due' => $r['due']?->toDateString(), 'late' => (bool) $r['late'], 'last_date' => $r['last']->date->toDateString(),
+                'next_due' => $r['due']?->toDateString(), 'late' => (bool) $r['late'], 'last_date' => ($r['last']?->date ?? $r['c']->created_at ?? today())->toDateString(), // no entries yet: the day they were added
             ])->values(),
         ]);
     }

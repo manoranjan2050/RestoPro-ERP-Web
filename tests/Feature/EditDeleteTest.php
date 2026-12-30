@@ -121,6 +121,19 @@ class EditDeleteTest extends TestCase
         $this->deleteJson("/api/v1/staff/{$b->id}")->assertForbidden();
     }
 
+    public function test_customer_without_entries_is_listed(): void
+    {
+        $this->getJson('/api/v1/khata?show=all')->assertOk()->assertJsonPath('counts.all', 1)->assertJsonPath('data.0.name', 'Ravi')
+            ->assertJsonPath('data.0.balance', 0)->assertJsonPath('data.0.last_date', '2026-12-28');
+        $this->getJson('/api/v1/khata?show=due')->assertJsonPath('counts.due', 0)->assertJsonCount(0, 'data');
+
+        // nobody owes: the page opens on All; once someone owes, on To collect
+        Livewire::actingAs($this->owner)->test(\App\Livewire\Khata\Index::class)->assertSet('show', 'all')->assertSee('Ravi')->assertSee('No entries yet');
+        $m = Customer::create(['name' => 'Mina']);
+        Khata::credit($m, 50, $this->owner);
+        Livewire::actingAs($this->owner)->test(\App\Livewire\Khata\Index::class)->assertSet('show', 'due')->assertSee('Mina')->assertDontSee('Ravi');
+    }
+
     public function test_month_without_attendance_is_an_empty_object(): void
     {
         $s = Staff::create(['name' => 'Asha', 'joining_date' => '2026-12-01', 'salary_type' => 'monthly', 'salary_amount' => 9000, 'is_active' => true]);

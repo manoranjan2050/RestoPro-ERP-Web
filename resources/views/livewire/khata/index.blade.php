@@ -47,12 +47,12 @@
                         <span class="block truncate font-semibold">{{ $r['c']->name }}</span>
                         <span class="block truncate text-xs text-slate-500">
                             @if ($r['due'])<span @class(['font-semibold', 'text-rose-600' => $r['late'], 'text-amber-700 dark:text-amber-400' => ! $r['late']])>{{ $r['due']->isToday() ? 'Due today' : ($r['late'] ? 'Late since '.$r['due']->format('d M') : 'Due '.$r['due']->format('d M')) }}</span> · @endif
-                            {{ $r['last']->type === 'credit' ? 'Gave' : 'Got' }} {{ money($r['last']->amount) }} on {{ $r['last']->date->format('d M') }}
+                            @if ($r['last']){{ $r['last']->type === 'credit' ? 'Gave' : 'Got' }} {{ money($r['last']->amount) }} on {{ $r['last']->date->format('d M') }}@else No entries yet @endif
                         </span>
                     </span>
                     <span class="shrink-0 text-right">
                         <span @class(['block text-lg font-extrabold tabular-nums', 'text-rose-600 dark:text-rose-400' => $r['balance'] > 0, 'text-emerald-600 dark:text-emerald-400' => $r['balance'] <= 0])>{{ money(abs($r['balance'])) }}</span>
-                        <span class="block text-[11px] text-slate-500">{{ $r['balance'] > 0 ? 'you will get' : ($r['balance'] < 0 ? 'advance' : 'settled') }}</span>
+                        <span class="block text-[11px] text-slate-500">{{ $r['balance'] > 0 ? 'you will get' : ($r['balance'] < 0 ? 'advance' : ($r['last'] ? 'settled' : 'no entries')) }}</span>
                     </span>
                 </a>
                 @if ($r['balance'] > 0 && $r['c']->mobile)

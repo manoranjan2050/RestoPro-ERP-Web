@@ -36,6 +36,14 @@ class Index extends Component
         $this->showForm = true;
     }
 
+    /** Nobody owes anything? Open on "All", so the customers are visible instead of an empty page. */
+    public function mount(): void
+    {
+        if ($this->show === 'due' && Khata::totals()['due'] <= 0) {
+            $this->show = 'all';
+        }
+    }
+
     /** Opens the khata of that mobile number, creating the customer if new. */
     public function saveCustomer()
     {
